@@ -1,0 +1,39 @@
+[Unit]
+Description=Beacon - CVE and health watchtower for the SOC
+Documentation=file:///opt/beacon/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=beacon
+Group=beacon
+WorkingDirectory=/opt/beacon
+# Secrets and settings (Telegram token, Discord webhook, port ...): mode 0600
+EnvironmentFile=/etc/beacon/beacon.env
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 -m beacon run
+Restart=on-failure
+RestartSec=5
+# /var/lib/beacon is created and owned by the service user (SQLite database)
+StateDirectory=beacon
+StateDirectoryMode=0750
+
+# Hardening: the daemon only needs outbound HTTPS and its state directory
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

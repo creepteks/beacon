@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Beacon · stack watchtower</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='7' fill='%235b8def'/%3E%3Ccircle cx='16' cy='16' r='13' fill='none' stroke='%235b8def' stroke-width='2' opacity='.45'/%3E%3C/svg%3E">
+<script>
+  // apply the saved theme before first paint (no flash); "auto" follows the OS
+  (function () {
+    var t = localStorage.getItem("beacon-theme");
+    if (t === "dark" || t === "light") document.documentElement.dataset.theme = t;
+  })();
+</script>
+<style>
+:root {
+  --bg: #f6f7f9; --surface: #ffffff; --surface-2: #f1f3f6; --border: #e3e6ec; --text: #14171f;
+  --muted: #667085; --accent: #3b6fe0; --accent-text: #ffffff; --shadow: 0 1px 2px rgba(16,24,40,.05);
+  --crit: #d92d3a; --high: #e2620e; --med: #b7860b; --low: #2e8b57; --unk: #6b7280; --ok: #1f9d60;
+  --crit-bg: #fdecee; --high-bg: #fdf0e6; --med-bg: #fbf4dc; --low-bg: #e6f4ec; --unk-bg: #eef0f3; --ok-bg: #e4f5ec;
+  --radius: 12px; color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --bg: #0d0f14; --surface: #151821; --surface-2: #1b1f2a; --border: #262b38; --text: #e8eaf0;
+  --muted: #8b93a7; --accent: #6d9bff; --accent-text: #0b1020; --shadow: none;
+  --crit: #ff6b76; --high: #ff9a52; --med: #f0c44c; --low: #5fcf8f; --unk: #9aa3b5; --ok: #4fd18e;
+  --crit-bg: #3a151b; --high-bg: #3a2213; --med-bg: #332a10; --low-bg: #13301f; --unk-bg: #232836; --ok-bg: #11301f;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --bg: #0d0f14; --surface: #151821; --surface-2: #1b1f2a; --border: #262b38; --text: #e8eaf0;
+    --muted: #8b93a7; --accent: #6d9bff; --accent-text: #0b1020; --shadow: none;
+    --crit: #ff6b76; --high: #ff9a52; --med: #f0c44c; --low: #5fcf8f; --unk: #9aa3b5; --ok: #4fd18e;
+    --crit-bg: #3a151b; --high-bg: #3a2213; --med-bg: #332a10; --low-bg: #13301f; --unk-bg: #232836; --ok-bg: #11301f;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text);
+  font: 14px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Inter, Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased; }
+a { color: var(--accent); text-decoration: none; } a:hover { text-decoration: underline; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 0 20px 64px; }
+header { display: flex; align-items: center; gap: 14px; padding: 22px 0 14px; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 18px; letter-spacing: -.01em; }
+.brand i { width: 12px; height: 12px; border-radius: 50%; background: var(--accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent); }
+.spacer { flex: 1; }
+.muted { color: var(--muted); } .small { font-size: 12.5px; } .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
+button, .btn { font: inherit; border: 1px solid var(--border); background: var(--surface); color: var(--text);
+  padding: 7px 12px; border-radius: 9px; cursor: pointer; transition: background .12s, border-color .12s; }
+button:hover { background: var(--surface-2); }
+button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
+button.primary:hover { filter: brightness(1.07); }
+button.ghost { border-color: transparent; background: transparent; color: var(--muted); padding: 5px 8px; }
+button.ghost:hover { color: var(--text); background: var(--surface-2); }
+button.danger:hover { color: var(--crit); }
+button:disabled { opacity: .55; cursor: default; }
+nav { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 20px; overflow-x: auto; }
+nav button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--muted);
+  padding: 10px 12px; white-space: nowrap; }
+nav button:hover { background: none; color: var(--text); }
+nav button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+.count { font-size: 11.5px; background: var(--surface-2); border-radius: 99px; padding: 1px 7px; margin-left: 4px; color: var(--muted); }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 99px; font-size: 12.5px; font-weight: 600; }
+.pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.p-secure { color: var(--ok); background: var(--ok-bg); } .p-attention { color: var(--med); background: var(--med-bg); }
+.p-at-risk { color: var(--high); background: var(--high-bg); } .p-critical { color: var(--crit); background: var(--crit-bg); }
+.p-empty { color: var(--unk); background: var(--unk-bg); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 20px; }
+.tile, .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+.tile { padding: 16px 18px; }
+.tile .label { color: var(--muted); font-size: 12.5px; }
+.tile .value { font-size: 30px; font-weight: 650; letter-spacing: -.02em; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.tile .sub { font-size: 12.5px; color: var(--muted); min-height: 19px; }
+.card { overflow: hidden; margin-bottom: 20px; }
+.card-head { display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+.card-head h2 { margin: 0; font-size: 15px; font-weight: 650; }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-weight: 500; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em;
+  padding: 10px 18px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+td { padding: 12px 18px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+tr:last-child td { border-bottom: 0; }
+tbody tr.click { cursor: pointer; } tbody tr.click:hover { background: var(--surface-2); }
+.right { text-align: right; white-space: nowrap; }
+.badge { display: inline-block; padding: 1px 8px; border-radius: 6px; font-size: 11.5px; font-weight: 650; letter-spacing: .02em; white-space: nowrap; }
+.s-CRITICAL { color: var(--crit); background: var(--crit-bg); } .s-HIGH { color: var(--high); background: var(--high-bg); }
+.s-MEDIUM { color: var(--med); background: var(--med-bg); } .s-LOW { color: var(--low); background: var(--low-bg); }
+.s-UNKNOWN, .s-neutral { color: var(--unk); background: var(--unk-bg); } .s-ok { color: var(--ok); background: var(--ok-bg); }
+.s-kev { color: var(--accent-text); background: var(--crit); }
+.chips { display: flex; gap: 5px; flex-wrap: wrap; }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px; background: var(--unk); }
+.dot.up { background: var(--ok); } .dot.down { background: var(--crit); box-shadow: 0 0 0 3px var(--crit-bg); }
+.empty { padding: 44px 18px; text-align: center; color: var(--muted); }
+.filters { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+input, select, textarea { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border);
+  border-radius: 9px; padding: 7px 10px; min-width: 0; }
+.finding { padding: 14px 18px; border-bottom: 1px solid var(--border); display: grid; grid-template-columns: 92px 1fr auto; gap: 6px 14px; align-items: start; }
+.finding:last-child { border-bottom: 0; }
+.finding .title { font-weight: 600; } .finding .meta { color: var(--muted); font-size: 12.5px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.finding .desc { color: var(--muted); font-size: 13px; margin-top: 4px; overflow-wrap: anywhere; }
+.finding.dim { opacity: .6; }
+dialog { border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text); padding: 0; width: min(520px, calc(100vw - 32px)); }
+dialog::backdrop { background: rgba(8,10,16,.55); backdrop-filter: blur(2px); }
+dialog form { padding: 22px; display: grid; gap: 14px; }
+dialog h3 { margin: 0; font-size: 16px; }
+label { display: grid; gap: 5px; font-size: 12.5px; color: var(--muted); }
+label input, label select { color: var(--text); width: 100%; }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.inline { display: flex; gap: 8px; align-items: center; } .inline input[type=text] { flex: 1; }
+.check { display: flex; align-items: center; gap: 8px; color: var(--text); font-size: 14px; }
+.actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.hint { font-size: 12px; color: var(--muted); }
+.settings { padding: 18px; display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+#toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg);
+  padding: 9px 16px; border-radius: 10px; font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .2s; max-width: 90vw; z-index: 10; }
+#toast.show { opacity: 1; }
+.suggest { display: grid; gap: 4px; max-height: 150px; overflow: auto; }
+.suggest button { text-align: left; font-size: 12.5px; }
+@media (max-width: 640px) { .finding { grid-template-columns: 1fr; } .row { grid-template-columns: 1fr; } th, td { padding: 10px 12px; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand"><i></i>Beacon</div>
+    <span id="posture" class="pill p-empty">loading</span>
+    <span class="spacer"></span>
+    <span id="scanInfo" class="muted small"></span>
+    <button id="scanBtn" class="primary">Scan now</button>
+    <button id="themeBtn" title="Switch theme (auto / dark / light)" aria-label="Switch theme">◐ Auto</button>
+  </header>
+  <nav role="tablist" id="tabs"></nav>
+  <main id="view"></main>
+</div>
+
+<dialog id="compDlg"><form method="dialog" id="compForm">
+  <h3 id="compTitle">Add component</h3>
+  <div class="row">
+    <label>Name<input name="name" required maxlength="120" placeholder="nginx"></label>
+    <label>Current version<input name="version" required maxlength="80" placeholder="1.24.0"></label>
+  </div>
+  <label>NVD CPE (vendor:product) — precise version matching against NVD
+    <span class="inline"><input type="text" name="cpe" placeholder="f5:nginx"><button type="button" id="cpeBtn">Suggest</button></span>
+  </label>
+  <div class="suggest" id="cpeList"></div>
+  <div class="row">
+    <label>Package ecosystem (OSV / GitHub)
+      <select name="ecosystem"><option value="">— none —</option><option>PyPI</option><option>npm</option><option>Maven</option>
+      <option>Go</option><option>crates.io</option><option>NuGet</option><option>Packagist</option><option>RubyGems</option>
+      <option>Hex</option><option>Pub</option><option>Debian</option><option>Ubuntu</option><option>Alpine</option></select></label>
+    <label>Package name (if different)<input name="package" placeholder="org.apache.logging.log4j:log4j-core"></label>
+  </div>
+  <label>Health check URL — a base URL gets <span class="mono">/api/health</span> appended
+    <input name="health_url" placeholder="https://billing.internal:8443"></label>
+  <label class="check"><input type="checkbox" name="health_enabled" checked> Monitor health and alert on failure</label>
+  <div class="actions"><button type="button" data-close>Cancel</button><button class="primary" value="ok">Save</button></div>
+</form></dialog>
+
+<dialog id="srcDlg"><form method="dialog" id="srcForm">
+  <h3 id="srcTitle">Add source</h3>
+  <label>Name<input name="name" required maxlength="120" placeholder="Vendor security advisories"></label>
+  <label>Type<select name="type" id="srcType"></select></label>
+  <div class="hint" id="srcHint"></div>
+  <label>URL<input name="url" required type="url" placeholder="https://…"></label>
+  <label class="check"><input type="checkbox" name="enabled" checked> Enabled</label>
+  <div class="actions"><button type="button" data-close>Cancel</button><button class="primary" value="ok">Save</button></div>
+</form></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+"use strict";
+const SEV = ["CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN"];
+let state = null, tab = location.hash.slice(1) || "overview";
+const filt = { status: "open", severity: "", component: "", q: "" };
+let editing = null, editingSrc = null;
+
+// DOM builder: all dynamic text goes through textContent, never innerHTML
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === "class") el.className = v;
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k === "value") el.value = v;
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+  return el;
+}
+const safeUrl = u => /^https?:\/\//i.test(u || "") ? u : null;
+function ago(iso) {
+  if (!iso) return "never";
+  const s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000);
+  if (s < 60) return "just now";
+  if (s < 3600) return Math.floor(s / 60) + " min ago";
+  if (s < 86400) return Math.floor(s / 3600) + " h ago";
+  return Math.floor(s / 86400) + " d ago";
+}
+function toast(msg) {
+  const t = document.getElementById("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 3200);
+}
+async function api(method, path, body) {
+  const res = await fetch(path, { method, headers: body ? { "Content-Type": "application/json" } : (method === "GET" ? {} : { "Content-Type": "application/json" }),
+    body: method === "GET" ? undefined : JSON.stringify(body || {}) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+  return data;
+}
+async function act(fn, okMsg) {
+  try { await fn(); if (okMsg) toast(okMsg); await refresh(); } catch (e) { toast(e.message); }
+}
+async function refresh() {
+  try { state = await api("GET", "/api/state"); render(); }
+  catch (e) { document.getElementById("scanInfo").textContent = "connection lost — retrying"; }
+}
+
+/* ---------- theme ---------- */
+const themeBtn = document.getElementById("themeBtn");
+function paintTheme() {
+  const t = localStorage.getItem("beacon-theme") || "auto";
+  themeBtn.textContent = { auto: "◐ Auto", dark: "☾ Dark", light: "☀ Light" }[t];
+}
+themeBtn.onclick = () => {
+  const next = { auto: "dark", dark: "light", light: "auto" }[localStorage.getItem("beacon-theme") || "auto"];
+  if (next === "auto") { localStorage.removeItem("beacon-theme"); delete document.documentElement.dataset.theme; }
+  else { localStorage.setItem("beacon-theme", next); document.documentElement.dataset.theme = next; }
+  paintTheme();
+};
+paintTheme();
+
+/* ---------- shell ---------- */
+const POSTURE = { secure: "All clear", attention: "Needs attention", "at-risk": "At risk", critical: "Critical", empty: "No components yet" };
+function render() {
+  const s = state;
+  const p = document.getElementById("posture");
+  p.className = "pill p-" + s.posture; p.textContent = POSTURE[s.posture] || s.posture;
+  const last = s.scan.last;
+  document.getElementById("scanInfo").textContent = s.scan.running ? "Scanning sources…" :
+    last ? "Last scan " + ago(last.finished || last.started) + (last.status === "error" ? " (with errors)" : "") : "No scan yet";
+  document.getElementById("scanBtn").disabled = s.scan.running;
+  const tabs = [["overview", "Overview"], ["findings", "Findings", s.summary.open + s.summary.unverified], ["sources", "Sources", s.sources.length],
+                ["alerts", "Alerts"], ["settings", "Settings"]];
+  document.getElementById("tabs").replaceChildren(...tabs.map(([id, label, n]) =>
+    h("button", { role: "tab", "aria-selected": String(tab === id), onclick: () => { tab = id; location.hash = id; render(); } },
+      label, n != null ? h("span", { class: "count" }, n) : null)));
+  const view = { overview, findings, sources, alerts, settings }[tab] || overview;
+  const keep = document.activeElement && document.activeElement.id === "fq";
+  document.getElementById("view").replaceChildren(...view());
+  if (keep) { const q = document.getElementById("fq"); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+}
+function tile(label, value, sub, color) {
+  return h("div", { class: "tile" }, h("div", { class: "label" }, label),
+    h("div", { class: "value", style: color ? "color:var(" + color + ")" : null }, value), h("div", { class: "sub" }, sub || ""));
+}
+function sevChips(counts) {
+  const chips = SEV.filter(k => counts[k]).map(k => h("span", { class: "badge s-" + k, title: k.toLowerCase() }, counts[k] + " " + k.toLowerCase()));
+  if (counts.kev) chips.unshift(h("span", { class: "badge s-kev", title: "known exploited (CISA KEV)" }, counts.kev + " exploited"));
+  if (counts.unverified) chips.push(h("span", { class: "badge s-neutral", title: "mention this product; affected versions not confirmed yet" }, counts.unverified + " unverified"));
+  return chips.length ? h("div", { class: "chips" }, chips) : h("span", { class: "badge s-ok" }, "no open CVEs");
+}
+function healthCell(c) {
+  if (!c.health_url) return h("span", { class: "muted" }, "not monitored");
+  if (!c.health_enabled) return h("span", { class: "muted" }, "paused");
+  const st = c.health_status;
+  return h("span", { title: c.health_url + (c.health_detail ? " — " + c.health_detail : "") },
+    h("span", { class: "dot " + st }), st === "up" ? "Healthy" : st === "down" ? "Down" : "Pending",
+    h("span", { class: "muted small" }, st === "down" ? " · " + c.health_detail : c.health_latency_ms != null && st === "up" ? " · " + c.health_latency_ms + " ms" : ""));
+}
+
+/* ---------- overview ---------- */
+function overview() {
+  const s = state.summary, b = s.by_severity;
+  const tiles = h("div", { class: "tiles" },
+    tile("Components", s.components, "in the watched stack"),
+    tile("Open CVEs", s.open, s.unverified ? "version-matched · +" + s.unverified + " unverified to review" : "matched to your versions"),
+    tile("Critical / High", b.CRITICAL + " / " + b.HIGH, b.MEDIUM + " medium · " + b.LOW + " low", b.CRITICAL ? "--crit" : b.HIGH ? "--high" : null),
+    tile("Known exploited", s.kev, "on the CISA KEV list", s.kev ? "--crit" : null),
+    tile("Health", s.health_monitored ? s.health_up + " / " + s.health_monitored : "—",
+      s.health_down ? s.health_down + " down" : s.health_monitored ? "endpoints healthy" : "no endpoints monitored", s.health_down ? "--crit" : null));
+  const rows = state.components.map(c => h("tr", { class: "click", onclick: () => { filt.component = String(c.id); filt.status = "open"; tab = "findings"; location.hash = tab; render(); } },
+    h("td", {}, h("strong", {}, c.name), c.cpe || c.ecosystem ? h("div", { class: "muted small mono" }, c.cpe ? c.cpe.replace("cpe:2.3:", "") : c.ecosystem + " · " + (c.package || c.name)) : h("div", { class: "muted small" }, "keyword matching only")),
+    h("td", { class: "mono" }, c.version),
+    h("td", {}, healthCell(c)),
+    h("td", {}, sevChips(c.counts)),
+    h("td", { class: "muted small" }, c.last_scanned ? ago(c.last_scanned) : "queued"),
+    h("td", { class: "right" },
+      h("button", { class: "ghost", title: "Edit", onclick: e => { e.stopPropagation(); openComp(c); } }, "Edit"),
+      h("button", { class: "ghost danger", title: "Remove", onclick: e => { e.stopPropagation(); if (confirm("Remove " + c.name + " and its findings?")) act(() => api("DELETE", "/api/components/" + c.id), "Removed"); } }, "Remove"))));
+  const card = h("div", { class: "card" },
+    h("div", { class: "card-head" }, h("h2", {}, "Stack"), h("span", { class: "spacer" }),
+      h("button", { class: "primary", onclick: () => openComp(null) }, "+ Add component")),
+    rows.length ? h("div", { class: "scroll" }, h("table", {},
+      h("thead", {}, h("tr", {}, ["Component", "Version", "Health", "Open vulnerabilities", "Scanned", ""].map(t => h("th", {}, t)))),
+      h("tbody", {}, rows)))
+    : h("div", { class: "empty" }, "Add the components of your stack and their current versions to start watching for CVEs."));
+  const errs = state.scan.last && state.scan.last.errors.length ? h("div", { class: "card" },
+    h("div", { class: "card-head" }, h("h2", {}, "Last scan reported source errors")),
+    h("div", { style: "padding:12px 18px" }, state.scan.last.errors.slice(0, 6).map(e => h("div", { class: "small muted" }, e)))) : null;
+  return [tiles, card, errs];
+}
+
+/* ---------- findings ---------- */
+function findings() {
+  const q = filt.q.toLowerCase();
+  const list = state.findings.filter(f =>
+    (!filt.status || f.status === filt.status) && (!filt.severity || f.severity === filt.severity) &&
+    (!filt.component || String(f.component_id) === filt.component) &&
+    (!q || (f.vuln_id + " " + f.title + " " + f.component_name + " " + f.aliases.join(" ")).toLowerCase().includes(q)))
+    .sort((a, b) => (b.kev - a.kev) || (SEV.indexOf(a.severity) - SEV.indexOf(b.severity)) || ((b.score || 0) - (a.score || 0)));
+  const sel = (key, opts) => h("select", { "aria-label": key, onchange: e => { filt[key] = e.target.value; render(); } },
+    opts.map(([v, l]) => h("option", { value: v, selected: filt[key] === v }, l)));
+  const head = h("div", { class: "card-head" }, h("h2", {}, "Findings"), h("span", { class: "count" }, list.length),
+    h("div", { class: "filters" },
+      h("input", { id: "fq", type: "search", placeholder: "Search CVE, text…", value: filt.q, oninput: e => { filt.q = e.target.value; render(); } }),
+      sel("component", [["", "All components"], ...state.components.map(c => [String(c.id), c.name])]),
+      sel("severity", [["", "Any severity"], ...SEV.map(s => [s, s[0] + s.slice(1).toLowerCase()])]),
+      sel("status", [["open", "Open"], ["acknowledged", "Acknowledged"], ["resolved", "Resolved"], ["", "All"]])));
+  const items = list.slice(0, 300).map(f => {
+    const url = safeUrl(f.url);
+    const setStatus = st => act(() => api("POST", "/api/findings/" + f.id + "/status", { status: st }));
+    return h("div", { class: "finding" + (f.status !== "open" ? " dim" : "") },
+      h("div", {}, h("span", { class: "badge s-" + f.severity }, f.severity === "UNKNOWN" ? "UNSCORED" : f.severity),
+        f.score != null ? h("div", { class: "muted small", style: "margin-top:4px" }, "CVSS " + f.score) : null),
+      h("div", {},
+        h("div", { class: "title" }, url ? h("a", { href: url, target: "_blank", rel: "noopener noreferrer" }, f.vuln_id) : f.vuln_id,
+          " ", f.kev ? h("span", { class: "badge s-kev", title: "CISA KEV" + (f.kev_added ? " since " + f.kev_added : "") }, "EXPLOITED") : null,
+          " ", f.confidence !== "confirmed" ? h("span", { class: "badge s-neutral", title: "Mentions this product; affected versions not published yet" }, "version unverified") : null),
+        h("div", { class: "meta" }, h("span", {}, f.component_name + " " + (f.component_version || f.current_version)),
+          f.published ? h("span", {}, "published " + f.published.slice(0, 10)) : null,
+          h("span", {}, "via " + f.sources.join(", ")), f.status !== "open" ? h("span", { class: "badge s-neutral" }, f.status) : null),
+        h("div", { class: "desc" }, f.title && f.description && !f.description.startsWith(f.title.replace(/…$/, "")) ? f.title + " — " : "", (f.description || f.title).slice(0, 420) + ((f.description || "").length > 420 ? "…" : ""))),
+      h("div", {}, f.status === "open" ? h("button", { class: "ghost", onclick: () => setStatus("acknowledged") }, "Acknowledge")
+        : h("button", { class: "ghost", onclick: () => setStatus("open") }, "Reopen")));
+  });
+  return [h("div", { class: "card" }, head, items.length ? items :
+    h("div", { class: "empty" }, state.findings.length ? "Nothing matches these filters." : "No vulnerabilities found for the current stack."))];
+}
+
+/* ---------- sources ---------- */
+function sources() {
+  const rows = state.sources.map(s => h("tr", {},
+    h("td", {}, h("strong", {}, s.name), s.is_default ? h("span", { class: "count" }, "default") : null),
+    h("td", {}, h("span", { class: "badge s-neutral" }, s.type)),
+    h("td", { class: "mono", style: "max-width:340px;overflow-wrap:anywhere" }, s.url),
+    h("td", {}, !s.enabled ? h("span", { class: "muted" }, "disabled") :
+      h("span", { title: s.last_error }, h("span", { class: "dot " + (s.last_status === "ok" ? "up" : s.last_status === "error" ? "down" : "") }),
+        s.last_status === "never" ? "not checked yet" : s.last_status + " · " + ago(s.last_checked),
+        s.last_error ? h("div", { class: "muted small" }, s.last_error.slice(0, 110)) : null)),
+    h("td", { class: "right" },
+      h("button", { class: "ghost", onclick: () => act(() => api("PUT", "/api/sources/" + s.id, { enabled: !s.enabled })) }, s.enabled ? "Disable" : "Enable"),
+      h("button", { class: "ghost", onclick: () => openSrc(s) }, "Edit"),
+      h("button", { class: "ghost danger", onclick: () => { if (confirm("Delete source " + s.name + "?")) act(() => api("DELETE", "/api/sources/" + s.id), "Deleted"); } }, "Delete"))));
+  return [h("div", { class: "card" },
+    h("div", { class: "card-head" }, h("h2", {}, "Vulnerability sources"), h("span", { class: "spacer" }),
+      h("button", { onclick: () => act(async () => { const r = await api("POST", "/api/sources/restore-defaults"); toast(r.added + " default source(s) restored"); }) }, "Restore defaults"),
+      h("button", { class: "primary", onclick: () => openSrc(null) }, "+ Add source")),
+    rows.length ? h("div", { class: "scroll" }, h("table", {}, h("thead", {}, h("tr", {}, ["Source", "Type", "URL", "Status", ""].map(t => h("th", {}, t)))), h("tbody", {}, rows)))
+    : h("div", { class: "empty" }, "No sources. Add one or restore the defaults.")),
+    h("p", { class: "muted small" }, "This product uses data from the NVD API but is not endorsed or certified by the NVD.")];
+}
+
+/* ---------- alerts ---------- */
+function alerts() {
+  const ch = state.channels;
+  const chan = (name, on, hint) => h("div", { class: "tile" }, h("div", { class: "label" }, name),
+    h("div", { style: "margin:6px 0" }, h("span", { class: "badge " + (on ? "s-ok" : "s-neutral") }, on ? "configured" : "not configured")),
+    h("div", { class: "sub" }, on ? "CVE and health alerts are delivered here." : hint));
+  const st = (v, err) => h("span", { class: "badge " + (v === "sent" ? "s-ok" : v === "failed" ? "s-CRITICAL" : "s-neutral"), title: err || "" }, v);
+  const rows = state.notifications.map(n => h("tr", {},
+    h("td", { class: "muted small", style: "white-space:nowrap" }, ago(n.created_at)),
+    h("td", {}, h("span", { class: "badge s-neutral" }, n.kind.replace("_", " "))),
+    h("td", {}, n.title), h("td", {}, st(n.telegram_status, n.telegram_error)), h("td", {}, st(n.discord_status, n.discord_error))));
+  return [h("div", { class: "tiles" },
+      chan("Telegram", ch.telegram, "Set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in the daemon environment."),
+      chan("Discord", ch.discord, "Set DISCORD_WEBHOOK_URL in the daemon environment.")),
+    h("div", { class: "card" },
+      h("div", { class: "card-head" }, h("h2", {}, "Notification log"), h("span", { class: "spacer" }),
+        h("button", { onclick: () => act(async () => { const r = await api("POST", "/api/notify/test"); toast("Telegram: " + r.telegram_status + " · Discord: " + r.discord_status); }) }, "Send test alert")),
+      rows.length ? h("div", { class: "scroll" }, h("table", {}, h("thead", {}, h("tr", {}, ["When", "Kind", "Alert", "Telegram", "Discord"].map(t => h("th", {}, t)))), h("tbody", {}, rows)))
+      : h("div", { class: "empty" }, "No alerts sent yet. New CVEs and failed health checks will show up here."))];
+}
+
+/* ---------- settings ---------- */
+function settings() {
+  const s = state.settings;
+  const num = (key, label, hint) => h("label", {}, label, h("input", { type: "number", name: key, value: s[key] }), h("span", { class: "hint" }, hint));
+  const yes = (key, label, hint) => h("label", {}, label, h("select", { name: key }, h("option", { value: "1", selected: s[key] == 1 }, "Yes"), h("option", { value: "0", selected: s[key] == 0 }, "No")), h("span", { class: "hint" }, hint));
+  const form = h("form", { class: "settings", onsubmit: e => { e.preventDefault(); const body = Object.fromEntries(new FormData(e.target)); act(() => api("PUT", "/api/settings", body), "Settings saved"); } },
+    num("scan_interval_minutes", "CVE scan interval (minutes)", "NVD asks for at most one automated poll every 2 hours."),
+    num("recent_days", "\"Recent\" CVE window (days)", "New findings published within this window trigger alerts."),
+    h("label", {}, "Minimum severity to alert", h("select", { name: "notify_min_severity" }, ["LOW", "MEDIUM", "HIGH", "CRITICAL"].map(v => h("option", { selected: s.notify_min_severity === v }, v))), h("span", { class: "hint" }, "Known-exploited CVEs always alert.")),
+    yes("notify_unverified", "Alert on version-unverified matches", "Fresh CVEs naming a product before affected versions are published."),
+    num("health_interval_seconds", "Health check interval (seconds)", "How often each /api/health endpoint is probed."),
+    num("health_timeout_seconds", "Health check timeout (seconds)", "Slower responses count as failures."),
+    num("health_fail_threshold", "Failures before alerting", "Consecutive failed probes before a component is reported down."),
+    num("health_reminder_minutes", "Reminder while down (minutes)", "0 disables repeat alerts."),
+    yes("health_verify_tls", "Verify TLS certificates", "Disable only for self-signed internal endpoints."),
+    h("div", { style: "align-self:end" }, h("button", { class: "primary" }, "Save settings")));
+  return [h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "Settings")), form),
+    h("p", { class: "muted small" }, "Beacon " + state.version + " · secrets (Telegram token, Discord webhook, API keys) are read from the daemon environment, never stored here.")];
+}
+
+/* ---------- dialogs ---------- */
+const compDlg = document.getElementById("compDlg"), compForm = document.getElementById("compForm");
+const srcDlg = document.getElementById("srcDlg"), srcForm = document.getElementById("srcForm");
+document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => b.closest("dialog").close());
+function openComp(c) {
+  editing = c; compForm.reset(); document.getElementById("cpeList").replaceChildren();
+  document.getElementById("compTitle").textContent = c ? "Edit " + c.name : "Add component";
+  if (c) { for (const k of ["name", "version", "package", "health_url", "ecosystem"]) compForm.elements[k].value = c[k] || "";
+    compForm.elements.cpe.value = (c.cpe || "").replace("cpe:2.3:a:", "").replace("cpe:2.3:", ""); compForm.elements.health_enabled.checked = !!c.health_enabled; }
+  compDlg.showModal();
+}
+compForm.onsubmit = e => {
+  e.preventDefault();
+  const f = compForm.elements, body = { name: f.name.value, version: f.version.value, cpe: f.cpe.value, ecosystem: f.ecosystem.value,
+    package: f.package.value, health_url: f.health_url.value, health_enabled: f.health_enabled.checked };
+  act(async () => { await api(editing ? "PUT" : "POST", "/api/components" + (editing ? "/" + editing.id : ""), body); compDlg.close(); },
+    editing ? "Component updated" : "Component added — scanning");
+};
+document.getElementById("cpeBtn").onclick = async () => {
+  const list = document.getElementById("cpeList"), q = compForm.elements.name.value.trim();
+  if (q.length < 2) return toast("Enter a component name first");
+  list.replaceChildren(h("span", { class: "hint" }, "Searching the NVD CPE dictionary…"));
+  try {
+    const res = await api("GET", "/api/cpe-suggest?q=" + encodeURIComponent(q));
+    list.replaceChildren(...(res.length ? res.map(r => h("button", { type: "button", onclick: () => { compForm.elements.cpe.value = r.cpe.replace("cpe:2.3:a:", "").replace("cpe:2.3:", ""); list.replaceChildren(); } },
+      h("span", { class: "mono" }, r.cpe.replace("cpe:2.3:", "")), h("span", { class: "muted" }, "  " + r.example))) : [h("span", { class: "hint" }, "No CPE found — keyword matching will be used.")]));
+  } catch (e) { list.replaceChildren(h("span", { class: "hint" }, e.message)); }
+};
+function srcHint() { document.getElementById("srcHint").textContent = (state.source_types || {})[document.getElementById("srcType").value] || ""; }
+document.getElementById("srcType").onchange = srcHint;
+function openSrc(s) {
+  editingSrc = s; srcForm.reset();
+  document.getElementById("srcType").replaceChildren(...Object.keys(state.source_types).map(t => h("option", { value: t }, t)));
+  document.getElementById("srcTitle").textContent = s ? "Edit " + s.name : "Add source";
+  if (s) { srcForm.elements.name.value = s.name; srcForm.elements.type.value = s.type; srcForm.elements.url.value = s.url; srcForm.elements.enabled.checked = !!s.enabled; }
+  else srcForm.elements.type.value = "feed";
+  srcHint(); srcDlg.showModal();
+}
+srcForm.onsubmit = e => {
+  e.preventDefault();
+  const f = srcForm.elements, body = { name: f.name.value, type: f.type.value, url: f.url.value, enabled: f.enabled.checked };
+  act(async () => { await api(editingSrc ? "PUT" : "POST", "/api/sources" + (editingSrc ? "/" + editingSrc.id : ""), body); srcDlg.close(); }, "Source saved");
+};
+document.getElementById("scanBtn").onclick = () => act(async () => { const r = await api("POST", "/api/scan"); toast(r.started ? "Scan started" : r.reason); });
+window.addEventListener("hashchange", () => { tab = location.hash.slice(1) || "overview"; if (state) render(); });
+refresh();
+setInterval(() => { if (!document.querySelector("dialog[open]") && !document.hidden) refresh(); }, 10000);
+</script>
+</body>
+</html>
