@@ -51,6 +51,8 @@ Everything secret or deployment-specific comes from environment variables
 | `GITHUB_TOKEN` | – | Optional; lifts the 60 requests/hour anonymous limit |
 | `BEACON_LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING` |
 | `TELEGRAM_API_BASE` | `https://api.telegram.org` | Only for a self-hosted Bot API server / testing |
+| `BEACON_NVD_DELAY` | `6.5` (`0.7` with `NVD_API_KEY`) | Seconds between two NVD requests; lower only if your key allows it |
+| `BEACON_NOTIFY_PAUSE` | `1.1` | Minimum seconds between two outgoing Telegram/Discord messages |
 
 A channel without credentials is simply skipped (shown as "not configured" on the *Alerts* tab).
 
@@ -63,8 +65,8 @@ Operational settings live in the dashboard (**Settings** tab) and are stored in 
 |---|---|---|
 | CVE scan interval | 120 min | NVD asks automated clients to poll at most every 2 hours |
 | "Recent" window | 30 days | New findings published inside the window trigger a CVE alert |
-| Minimum severity to alert | LOW | Known-exploited CVEs always alert |
-| Alert on version-unverified matches | yes | Fresh CVEs that name the product before affected versions are published |
+| Minimum severity to alert | LOW | Known-exploited CVEs alert regardless of severity |
+| Alert on version-unverified matches | yes | Fresh CVEs that name the product before affected versions are published. When off, new unverified matches never alert, even if listed in KEV |
 | Health interval / timeout | 60 s / 5 s | |
 | Failures before alerting | 1 | Raise to 2–3 to ride out blips |
 | Reminder while down | 60 min | 0 disables repeats |
@@ -88,7 +90,8 @@ When you edit a component's version it is re-scanned at once; findings that
 no longer apply are marked *resolved* automatically.
 
 CLI equivalents: `python3 -m beacon add nginx 1.24.0 --cpe f5:nginx --health-url https://edge.internal`,
-`python3 -m beacon list`.
+`python3 -m beacon list`. Unlike the dashboard/API, `add` only stores the component: it is
+scanned on the next scheduled scan, or run `python3 -m beacon scan` to scan right away.
 
 ## Sources
 
@@ -152,7 +155,15 @@ daemon request arbitrary URLs (sources, health checks) – treat it as a SOC-int
 `GET /api/health` stays unauthenticated so Beacon itself can be monitored.
 
 One-shot commands (cron-friendly, same database): `python3 -m beacon scan`,
-`python3 -m beacon health`, `python3 -m beacon test-notify`.
+`python3 -m beacon health`, `python3 -m beacon test-notify`. Each runs once and exits.
+The `run` daemon already schedules scans and health checks, so cron is only needed when
+you run Beacon without the daemon, e.g.:
+
+```cron
+# /etc/cron.d/beacon
+0 */2 * * *  beacon  cd /opt/beacon && python3 -m beacon --env-file /etc/beacon/beacon.env scan
+*/5 * * * *  beacon  cd /opt/beacon && python3 -m beacon --env-file /etc/beacon/beacon.env health
+```
 
 ## API
 
